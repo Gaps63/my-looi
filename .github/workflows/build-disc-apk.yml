@@ -44,7 +44,8 @@ jobs:
           corepack pnpm install --frozen-lockfile
 
       - name: Stamp build number
-        run: echo 'export const DISC_BUILD_NUMBER: string = "${{ github.run_number }}";' > src/disc/build-info.ts
+        run: |
+          echo 'export const DISC_BUILD_NUMBER: string = "${{ github.run_number }}";' > src/disc/build-info.ts
 
       - name: Typecheck and tests
         run: |
