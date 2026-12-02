@@ -223,6 +223,9 @@ export class RealtimePcmConversationService {
 
     this.active = true;
     this.configured = false;
+    this.pitchMode = "off";
+    this.toolFollowUpPending = false;
+    this.silentWaitPending = false;
     this.generationActive = false;
     this.playbackActive = false;
     this.playbackInterrupted = false;
@@ -605,7 +608,12 @@ export class RealtimePcmConversationService {
         code: event.code,
         reason: event.reason,
       });
-      void this.stop("websocket-closed");
+      const recoverable = issue !== "no_credits" && issue !== "invalid_key";
+      void this.stop("websocket-closed").then(() => {
+        // Network drop (stand Wi-Fi/4G): reconnect automatically instead of
+        // leaving the robot silently deaf until someone leaves the screen.
+        if (recoverable) this.scheduleAutoReconnect();
+      });
     };
   }
 
@@ -1179,14 +1187,45 @@ export class RealtimePcmConversationService {
       : { type: "response.create" });
   }
 
+  /** Reconnects after an unexpected connection loss (max 3 attempts per 2 minutes). */
+  private reconnectAttempts: number[] = [];
+  private scheduleAutoReconnect(): void {
+    const now = Date.now();
+    this.reconnectAttempts = this.reconnectAttempts.filter((at) => now - at < 120_000);
+    if (this.reconnectAttempts.length >= 3) {
+      useConversationStore.getState().setRealtimeReadiness("error");
+      recordDiagnosticEvent("realtime", "pcm-auto-reconnect-gave-up");
+      return;
+    }
+    this.reconnectAttempts.push(now);
+    recordDiagnosticEvent("realtime", "pcm-auto-reconnect-scheduled", { attempt: this.reconnectAttempts.length });
+    setTimeout(() => {
+      void import("../perceivers/voice-runtime")
+        .then(({ voiceRuntime }) => voiceRuntime.resumeMainScreenConversation("foreground-resume"))
+        .catch((error) => recordDiagnosticEvent("realtime", "pcm-auto-reconnect-failed", {
+          error: error instanceof Error ? error.message : String(error),
+        }));
+    }, 1_500);
+  }
+
+  private pitchWatchdog: ReturnType<typeof setTimeout> | null = null;
+
   private enterPitchMode(): void {
     this.pitchMode = "requested";
+    // Safety net: never stay in "ignore the audience" mode for more than 5 minutes.
+    if (this.pitchWatchdog) clearTimeout(this.pitchWatchdog);
+    this.pitchWatchdog = setTimeout(() => {
+      this.pitchWatchdog = null;
+      if (this.active) this.exitPitchMode("watchdog");
+    }, 5 * 60_000);
     const preferences = useUserStore.getState().preferences;
     this.send(buildRealtimeSessionUpdate(preferences, undefined, this.sessionMemoryContext, { pitchMode: true }));
     recordDiagnosticEvent("realtime", "pcm-pitch-start");
   }
 
   private exitPitchMode(reason: string): void {
+    if (this.pitchWatchdog) clearTimeout(this.pitchWatchdog);
+    this.pitchWatchdog = null;
     if (this.pitchMode === "off") return;
     this.pitchMode = "off";
     // Drop audience noise captured during the pitch, then restore normal turn-taking.

@@ -86,7 +86,6 @@ export function questionnaireForPrompt(): string {
 export function describeProfileForModel(profile: DiscProfile): Record<string, unknown> {
   return {
     code: profile.code,
-    name_fr: profile.name,
     summary_fr: profile.summary,
     likes_fr: profile.likes.map((like) => `${like.title} — ${like.detail}`),
   };

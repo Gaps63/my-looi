@@ -54,7 +54,7 @@ export function executeDiscQuestionnaireTool(name: string, args: Record<string, 
       recorded: { question: questionNumber, choice },
       answered: Object.keys(answers).length,
       next_question: describeQuestionForModel(next),
-      instruction: "Ask this next question now: the question, then A and B, translated into the visitor's language. No comment on the previous answer, no reminder to answer A or B. Then stop talking and wait.",
+      instruction: "Say one short acknowledgement word (e.g. 'OK.', 'Super.'), then ask this next question: the question, then A and B, translated into the visitor's language. No comment on the answer, no reminder to answer A or B. Then stop talking and wait.",
     };
   }
 
@@ -71,6 +71,6 @@ export function executeDiscQuestionnaireTool(name: string, args: Record<string, 
     ok: true,
     test_complete: true,
     profile: describeProfileForModel(profile),
-    instruction: "Present this profile now as described in your instructions (name, short summary, the two things it likes, then in plain words how your way of being relates to theirs). Translate into the visitor's language. Never say the code and never mention any colour.",
+    instruction: "Present this profile now as described in your instructions: speak to the visitor directly ('You are someone who…'), short summary, the two things they like, then in plain words how your way of being relates to theirs. Translate into the visitor's language. Never say the profile name, the code or any colour.",
   };
 }

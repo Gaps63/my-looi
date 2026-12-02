@@ -81,9 +81,9 @@ assert.match(updater, /\$\{apk\.name\}\.sha256/);
 assert.match(updater, /sha256:/);
 assert.match(updater, /verifyUpdateApk/);
 assert.match(updater, /updateAvailable/);
-assert.match(ui, /t\("settings\.checkUpdates"\)/);
-assert.match(ui, /t\("settings\.downloadVersion"/);
-assert.match(ui, /t\("settings\.installVersion"/);
+// DISC fork: the upstream update buttons are hidden (they target the original
+// app); the settings show our build number instead.
+assert.match(ui, /Version : build \$\{DISC_BUILD_NUMBER\}/);
 assert.match(uiStrings, /"settings\.checkUpdates": "Check for updates"/);
 assert.doesNotMatch(updater, /setInterval|BackgroundFetch|TaskManager|auto.?update/i);
 

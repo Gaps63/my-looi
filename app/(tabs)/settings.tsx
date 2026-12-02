@@ -5,6 +5,7 @@ import { useFocusEffect } from "expo-router";
 
 import { DeviceShell } from "@/src/ui/DeviceShell";
 import { DiscDemoSettingsSection } from "@/src/disc/DiscDemoSettingsSection";
+import { DISC_BUILD_NUMBER } from "@/src/disc/build-info";
 import { looiTheme } from "@/src/ui/looi-theme";
 import { useUserStore, type ConversationMode, type CustomVoiceCommandAction, type FacePaletteId, type FaceStyleId, type VoiceCommandLanguage } from "@/src/store/user";
 import { voiceRuntime } from "@/src/perceivers/voice-runtime";
@@ -632,16 +633,9 @@ export default function SettingsScreen() {
         <Action label={t("settings.openUserGuide")} onPress={() => void openExternalUrl("user-guide", MY_LOOI_USER_GUIDE_URL)} secondary />
       </Section>
 
-      <Section title={t("settings.updates")}>
-        <Text style={styles.help}>{t("settings.currentVersion", { version })}</Text>
-        {updateRelease?.updateAvailable ? <Text style={styles.value}>{t("settings.updateAvailable", { version: updateRelease.version })}</Text> : null}
-        <ButtonRow>
-          <Action label={updateBusy ? t("common.wait") : t("settings.checkUpdates")} onPress={() => void checkUpdate()} disabled={updateBusy} secondary />
-          {updateRelease?.updateAvailable && !downloadedUpdate ? <Action label={t("settings.downloadVersion", { version: updateRelease.version })} onPress={() => void downloadUpdate()} disabled={updateBusy} /> : null}
-          {downloadedUpdate ? <Action label={t("settings.installVersion", { version: downloadedUpdate.release.version })} onPress={() => void installUpdate()} disabled={updateBusy} /> : null}
-        </ButtonRow>
-        {downloadedUpdate ? <Action label={t("settings.installSettings")} onPress={() => void openInstallSettings()} disabled={updateBusy} secondary /> : null}
-        {updateResult ? <Text style={styles.result}>{updateResult}</Text> : null}
+      {/* Our builds: show the build number (the original updater checks the upstream app, not ours). */}
+      <Section title="Version">
+        <Text style={styles.value}>{`Version : build ${DISC_BUILD_NUMBER}`}</Text>
       </Section>
 
       <View style={styles.sectionWide}>
