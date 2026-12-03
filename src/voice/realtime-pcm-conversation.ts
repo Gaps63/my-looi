@@ -112,6 +112,8 @@ export class RealtimePcmConversationService {
   private toolFollowUpPending = false;
   /** wait_silently was called: end the turn without any spoken follow-up. */
   private silentWaitPending = false;
+  /** react_to_visitor was called in the current response: a follow-up is only needed if that response had no speech. */
+  private reactionNeedsSpeechCheck = false;
   private toolCallsInFlight = 0;
   private localPhysicalCommandInFlight = false;
   private localVisualCommandInFlight = false;
@@ -226,6 +228,7 @@ export class RealtimePcmConversationService {
     this.pitchMode = "off";
     this.toolFollowUpPending = false;
     this.silentWaitPending = false;
+    this.reactionNeedsSpeechCheck = false;
     this.generationActive = false;
     this.playbackActive = false;
     this.playbackInterrupted = false;
@@ -875,11 +878,17 @@ export class RealtimePcmConversationService {
       this.responseDone = true;
       this.responseStatus = String(event.response?.status ?? "unknown");
       if (this.localPhysicalCommandInFlight || this.localVisualCommandInFlight) return;
-      const hasFunctionCall = Array.isArray(event.response?.output) &&
-        event.response.output.some((item: any) => item?.type === "function_call");
+      const output = Array.isArray(event.response?.output) ? event.response.output : [];
+      const hasSpeech = output.some((item: any) => item?.type === "message");
+      if (this.reactionNeedsSpeechCheck && this.toolCallsInFlight === 0) {
+        this.reactionNeedsSpeechCheck = false;
+        // The model only reacted (eyes) without speaking: ask for the spoken reply.
+        if (!hasSpeech) this.toolFollowUpPending = true;
+      }
       this.maybeRequestToolFollowUp();
       await this.maybeFinishSilentWait();
-      if (hasFunctionCall || this.toolCallsInFlight > 0) return;
+      // Finish the turn unless another response is coming (tool follow-up or tools still running).
+      if (this.toolFollowUpPending || this.toolCallsInFlight > 0 || (!hasSpeech && this.silentWaitPending)) return;
       if (!this.playbackActive) await this.finalizeAssistantTurn();
       return;
     }
@@ -1073,10 +1082,14 @@ export class RealtimePcmConversationService {
     let output: Record<string, unknown>;
     // wait_silently: the visitor is still thinking — no follow-up answer.
     let silentTool = false;
+    // react_to_visitor is a side effect (eyes, face): the model speaks in the
+    // same response, so no extra round trip unless it said nothing.
+    let reactionTool = false;
     try {
       const args = item.arguments ? JSON.parse(String(item.arguments)) : {};
       if (DISC_TOOL_NAMES.has(name)) {
         output = executeDiscReactionTool(name, args);
+        reactionTool = true;
       } else if (DISC_QUESTIONNAIRE_TOOL_NAMES.has(name)) {
         output = executeDiscQuestionnaireTool(name, args);
       } else if (name === SMART_BRAIN_PITCH_TOOL) {
@@ -1166,7 +1179,11 @@ export class RealtimePcmConversationService {
     // record_questionnaire_answer): ask for the follow-up only once, after all
     // tool outputs are sent and the current response is finished.
     if (silentTool) this.silentWaitPending = true;
-    else this.toolFollowUpPending = true;
+    else if (reactionTool) {
+      // Response already finished without speech while the tool ran: request the reply now.
+      if (!this.generationActive && this.responseDone && !this.playbackActive && !this.assistantTranscript.trim()) this.toolFollowUpPending = true;
+      else this.reactionNeedsSpeechCheck = true;
+    } else this.toolFollowUpPending = true;
     this.maybeRequestToolFollowUp();
     await this.maybeFinishSilentWait();
   }
