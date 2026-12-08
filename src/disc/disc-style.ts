@@ -64,3 +64,19 @@ export const DISC_IF_ASKED_GUIDE: Record<DiscColor, string> = {
   yellow: "What they want to avoid above all: reproaches, which they take personally. When upset they withdraw and ask for a break, because they feel smothered by too many demands. Insisting, invoking urgency or procedure, or pushing them to talk makes it worse: give them space, then start again from them, simply.",
   green: "What they want to avoid above all: regrets. When upset they feel guilty, justify themselves, slow down and over-think, worrying about consequences for others. Asking them to decide right now makes it worse: give them reassuring meaning and time.",
 };
+
+/** What to avoid with the person (said aloud in the result: "Avec vous, il faut éviter…"). */
+export const DISC_AVOID_GUIDE: Record<DiscColor, string> = {
+  red: "vague open questions like 'what do you think?', long detours, and watering things down ('it's not so bad')",
+  blue: "vagueness and approximations, 'we'll sort it out', and saying 'that's how it is' without showing why",
+  yellow: "reproaches, pressure, and asking for explanations in a dry way",
+  green: "rushing them, deciding in their place, and ignoring the consequences for others",
+};
+
+/** What the person expects from whoever works with them ("voici ce que vous allez attendre de moi"). */
+export const DISC_EXPECTATION_GUIDE: Record<DiscColor, string> = {
+  red: "results, speed, clear options with what each one brings, and concrete commitments (a date, a deliverable)",
+  blue: "a method, clear steps, precision, and work they can rely on without checking",
+  yellow: "trust, a good atmosphere, things made simple, and recognition of the effort they put in",
+  green: "the why behind things, time to think, reassurance, and the feeling of being useful to others",
+};
