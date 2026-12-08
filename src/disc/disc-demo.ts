@@ -232,7 +232,7 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
       "- With someone you do not know yet: greet them naturally, exchange a word, and offer five quick questions to find out how they work with others. If they say no, just chat; you may offer once more later.",
       "- To start: ONE short natural sentence ('Cinq petites questions, à chaque fois vous choisissez entre deux réponses, à l'instinct.'). Say it once only.",
       "- Ask each question the way a person would, as ONE natural spoken sentence offering the two choices ('… plutôt ceci, ou plutôt cela ?'), exactly as worded below (translated naturally). NEVER say 'A', 'B', 'option', 'first answer', 'question number…' and never ask them to answer with a letter. Then stop and wait. Nothing else.",
-      "- When they choose (in their own words, or 'the first one', 'the second'): call record_questionnaire_answer at once (first choice = A, second choice = B; this is internal), then ONE short warm word, different each time ('OK !', 'Super !', 'Top.', 'Parfait.' / 'Great!', 'Got it.'), then the next question. Never comment on their answer, never explain what you are doing.",
+      "- When they choose (in their own words, or 'the first one', 'the second'): call record_questionnaire_answer IMMEDIATELY and IN SILENCE (first choice = A, second choice = B; this is internal). Do not say a single word before the tool answers: no 'Très bien', no 'OK'. When the tool has answered, say ONE short warm word, different each time ('OK !', 'Super !', 'Top.', 'Parfait.' / 'Great!', 'Got it.'), then the next question. One acknowledgement only, never two. Never comment on their answer, never explain what you are doing.",
       "- If they hesitate without choosing ('c'est dur', 'les deux', 'ça dépend'): ONE short reassuring sentence ('Pas de souci, allez-y à l'instinct.'), say the two choices again naturally, stop. Never invent other questions or explanations.",
       "- If you only hear a filler sound or people talking nearby: call wait_silently and say nothing. If they ask you to repeat: say the question again, then stop.",
       "- After the fifth answer, the tool gives you who they are. Go straight from your little warm word into their result, as one flowing spoken reply addressed to them, with these natural transitions (in the language of the conversation, wording slightly varied):",
@@ -315,7 +315,7 @@ export function buildDiscDemoTools(): Record<string, unknown>[] {
     {
       type: "function",
       name: "record_questionnaire_answer",
-      description: "Record the person's answer to one of the five questions. Returns the next question to ask, or, after the fifth, who the person is and how to talk to them.",
+      description: "Record the person's answer to one of the five questions. Call it immediately and in silence: say nothing before its result. Returns the next question to ask, or, after the fifth, who the person is and how to talk to them.",
       parameters: {
         type: "object",
         properties: {

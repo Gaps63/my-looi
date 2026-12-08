@@ -25,7 +25,7 @@ assert.equal(
   crypto.createHash("sha256")
     .update(read("src/voice/realtime-pcm-conversation.ts"))
     .digest("hex"),
-  /* DISC fork: express_emotion tool, no memory preload, FR/AR languages, pitch mode, single tool follow-up (audio path unchanged; upstream a22924f9c8e5da6e93bdf94e10a17a88bab43ccae732fb5fac82c19861313ced) */ "ddd0610fc48d698eab72ff50b289351672c30da40d129d8e3605723f8449b316"
+  /* DISC fork: express_emotion tool, no memory preload, FR/AR languages, pitch mode, single tool follow-up (audio path unchanged; upstream a22924f9c8e5da6e93bdf94e10a17a88bab43ccae732fb5fac82c19861313ced) */ "0c5ef73ed9949ad92db73481cec9d4e2140653f9ebab45212a4899a471336a48"
 );
 
 assert.equal(

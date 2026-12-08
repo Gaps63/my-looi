@@ -114,6 +114,10 @@ export class RealtimePcmConversationService {
   private silentWaitPending = false;
   /** react_to_visitor was called in the current response: a follow-up is only needed if that response had no speech. */
   private reactionNeedsSpeechCheck = false;
+  /** A questionnaire answer was recorded: check whether the model already asked the next question itself. */
+  private nextQuestionCheck = false;
+  private followUpPlaybackTimer: ReturnType<typeof setTimeout> | null = null;
+  private followUpPlaybackWaitExpired = false;
   private toolCallsInFlight = 0;
   private localPhysicalCommandInFlight = false;
   private localVisualCommandInFlight = false;
@@ -229,6 +233,9 @@ export class RealtimePcmConversationService {
     this.toolFollowUpPending = false;
     this.silentWaitPending = false;
     this.reactionNeedsSpeechCheck = false;
+    this.nextQuestionCheck = false;
+    this.followUpPlaybackWaitExpired = false;
+    if (this.followUpPlaybackTimer) { clearTimeout(this.followUpPlaybackTimer); this.followUpPlaybackTimer = null; }
     this.generationActive = false;
     this.playbackActive = false;
     this.playbackInterrupted = false;
@@ -1018,6 +1025,8 @@ export class RealtimePcmConversationService {
       responseDone: this.responseDone,
       interrupted: this.playbackInterrupted,
     });
+    // A tool follow-up was waiting for the end of this audio: send it now instead of ending the turn.
+    if (this.toolFollowUpPending && this.maybeRequestToolFollowUp() === "sent") return;
     if (this.responseDone) await this.finalizeAssistantTurn();
   }
 
@@ -1070,6 +1079,8 @@ export class RealtimePcmConversationService {
       itemIdKnown: Boolean(this.assistantItemId),
       contentIndex: this.assistantContentIndex,
     });
+    // Playback was interrupted: a waiting tool follow-up must not stay stuck.
+    if (this.toolFollowUpPending) this.maybeRequestToolFollowUp();
     return playedDurationMs;
   }
 
@@ -1092,6 +1103,7 @@ export class RealtimePcmConversationService {
         reactionTool = true;
       } else if (DISC_QUESTIONNAIRE_TOOL_NAMES.has(name)) {
         output = executeDiscQuestionnaireTool(name, args);
+        if (name === "record_questionnaire_answer" && output.next_question) this.nextQuestionCheck = true;
       } else if (name === SMART_BRAIN_PITCH_TOOL) {
         output = executePitchTool(args);
         this.enterPitchMode();
@@ -1184,7 +1196,9 @@ export class RealtimePcmConversationService {
       if (!this.generationActive && this.responseDone && !this.playbackActive && !this.assistantTranscript.trim()) this.toolFollowUpPending = true;
       else this.reactionNeedsSpeechCheck = true;
     } else this.toolFollowUpPending = true;
-    this.maybeRequestToolFollowUp();
+    const followUp = this.maybeRequestToolFollowUp();
+    // Nothing more to say (the model already asked the next question) and the reply is over: back to listening.
+    if (followUp === "skipped" && this.responseDone && !this.playbackActive) await this.finalizeAssistantTurn();
     await this.maybeFinishSilentWait();
   }
 
@@ -1196,12 +1210,53 @@ export class RealtimePcmConversationService {
     await this.finalizeAssistantTurn();
   }
 
-  private maybeRequestToolFollowUp(): void {
-    if (!this.active || !this.toolFollowUpPending || this.toolCallsInFlight > 0 || this.generationActive) return;
+  private maybeRequestToolFollowUp(): "none" | "waiting" | "skipped" | "sent" {
+    if (!this.active || !this.toolFollowUpPending || this.toolCallsInFlight > 0 || this.generationActive) return "none";
+    const spoken = this.assistantTranscript.trim();
+    if (this.nextQuestionCheck) {
+      this.nextQuestionCheck = false;
+      // The model acknowledged AND asked the next question in the reply that carried the
+      // tool call: a follow-up would ask it a second time.
+      if (/[?？؟]/.test(spoken)) {
+        this.toolFollowUpPending = false;
+        recordDiagnosticEvent("realtime", "pcm-tool-followup-skipped", { reason: "next-question-already-asked" });
+        return "skipped";
+      }
+    }
+    // A new response restarts the audio player (beginPlayback), which would cut what the
+    // robot is still saying (e.g. "Très bien"). Let it finish first; 8 s safety net.
+    if (this.playbackActive && !this.followUpPlaybackWaitExpired) {
+      if (!this.followUpPlaybackTimer) {
+        this.followUpPlaybackTimer = setTimeout(() => {
+          this.followUpPlaybackTimer = null;
+          if (!this.toolFollowUpPending) return;
+          this.followUpPlaybackWaitExpired = true;
+          this.maybeRequestToolFollowUp();
+        }, 8_000);
+      }
+      return "waiting";
+    }
+    if (this.followUpPlaybackTimer) { clearTimeout(this.followUpPlaybackTimer); this.followUpPlaybackTimer = null; }
+    this.followUpPlaybackWaitExpired = false;
     this.toolFollowUpPending = false;
+    if (spoken && this.pitchMode !== "requested") {
+      // The model already spoke before/while calling the tool: avoid a second acknowledgement.
+      this.send({
+        type: "conversation.item.create",
+        item: {
+          type: "message",
+          role: "system",
+          content: [{
+            type: "input_text",
+            text: `You have just said aloud: "${spoken.slice(0, 200)}". Do not repeat it and do not add another acknowledgement word ('OK', 'Super', 'Très bien'…): continue directly with what comes next.`,
+          }],
+        },
+      });
+    }
     this.send(this.pitchMode === "requested"
       ? { type: "response.create", response: { max_output_tokens: "inf" } }
       : { type: "response.create" });
+    return "sent";
   }
 
   /** Reconnects after an unexpected connection loss (max 3 attempts per 2 minutes). */
