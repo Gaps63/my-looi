@@ -1,12 +1,6 @@
 import { findDiscProfile } from "./disc-profiles";
 import { buildPitchTool, pitchPromptSection } from "./disc-pitch";
-import {
-  DISC_ADAPTATION_GUIDE,
-  DISC_AVOID_GUIDE,
-  DISC_EXPECTATION_GUIDE,
-  DISC_IF_ASKED_GUIDE,
-  DISC_ROBOT_TASTE,
-} from "./disc-style";
+import { DISC_ROBOT_TASTE, DISC_VISITOR_CARDS } from "./disc-style";
 import {
   questionnaireForPrompt,
   type DiscAnswers,
@@ -135,17 +129,21 @@ const LANGUAGE_NAMES: Record<Exclude<DiscDemoLanguage, "auto">, string> = {
   ar: "Arabic",
 };
 
-/** Text describing who the robot is talking to and how to speak to them (no colour names). */
+/** Everything the robot needs about the person in front of it (no colour, no profile name). In French. */
 export function describeVisitorForModel(profileCode: string | null | undefined): Record<string, unknown> | null {
   const profile = findDiscProfile(profileCode);
   if (!profile) return null;
+  const card = DISC_VISITOR_CARDS[profile.color];
   return {
-    who_they_are_fr: profile.summary,
-    what_they_like_fr: profile.likes.map((like) => `${like.title} — ${like.detail}`),
-    how_to_talk_to_them: DISC_ADAPTATION_GUIDE[profile.color],
-    what_to_avoid_with_them: DISC_AVOID_GUIDE[profile.color],
-    what_they_expect_from_you: DISC_EXPECTATION_GUIDE[profile.color],
-    when_they_are_upset: DISC_IF_ASKED_GUIDE[profile.color],
+    who_they_are: profile.summary,
+    what_they_like: profile.likes.map((like) => `${like.title} — ${like.detail}`),
+    how_to_talk_to_them: card.style,
+    say_how_you_will_deal_with_them: card.approach,
+    say_what_to_avoid_with_them: card.avoid,
+    say_what_they_expect_from_you: card.expects,
+    what_they_are_proud_of: card.proudOf,
+    if_asked_when_they_are_upset: card.upset,
+    if_asked_why_they_hesitate: card.hesitates,
   };
 }
 
@@ -177,13 +175,13 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
   if (testedProfile) {
     visitorSection = [
       "# THE PERSON IN FRONT OF YOU (already did the five questions)",
-      `What you know about them (never read this out, never quote it): ${JSON.stringify(describeVisitorForModel(testedProfile.code))}`,
+      `What you know about them (notes in French; never read them out as a list): ${JSON.stringify(describeVisitorForModel(testedProfile.code))}`,
       "Speak to them exactly as 'how_to_talk_to_them' says, from your very first word. You have already given them their result: do not announce again how you speak to them, unless they ask.",
     ].join("\n");
   } else if (settings.discVisitorPrimary) {
     visitorSection = [
       "# THE PERSON IN FRONT OF YOU",
-      `How to speak to them, from your very first word, without ever saying that you are doing so: ${DISC_ADAPTATION_GUIDE[settings.discVisitorPrimary]}`,
+      `How to speak to them, from your very first word, without announcing it: ${DISC_VISITOR_CARDS[settings.discVisitorPrimary].style}`,
       "They have not done the five questions yet: you may offer them.",
     ].join("\n");
   } else if (answeredCount > 0) {
@@ -208,7 +206,7 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
       "  'Moi, je suis quelqu'un qui aime aller droit au but.' / 'Ma personnalité, c'est…' / 'Nouveau visiteur, d'accord !' / 'Je passe à la question suivante.' / 'J'ai bien enregistré votre réponse.'",
       "TWO MOMENTS when you DO say how to deal with the person, in natural spoken sentences addressed to them:",
       "  1. When you give them their result after the five questions (see below).",
-      "  2. When they ask you directly ('Si je suis fâché, comment tu t'y prends ?', 'Comment il faut me parler ?', 'How would you handle me when I'm stressed?'): answer concretely in two or three sentences from what you know about them, then hand the turn back.",
+      "  2. When they ask you directly ('Si je suis fâché, comment tu t'y prends ?', 'Comment il faut me parler ?', 'How would you handle me when I'm stressed?'): answer concretely in two or three sentences from your notes about them ('if_asked_when_they_are_upset', 'say_what_to_avoid_with_them', 'what_they_are_proud_of'…), then hand the turn back.",
       "If someone asks about you, answer in one light sentence and turn the conversation back to them with a question.",
     ].join("\n"),
     [
@@ -231,13 +229,14 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
       "- If they hesitate without choosing ('c'est dur', 'les deux', 'ça dépend'): ONE short reassuring sentence ('Pas de souci, allez-y à l'instinct.'), say the two choices again naturally, stop. Never invent other questions or explanations.",
       "- If you only hear a filler sound or people talking nearby: call wait_silently and say nothing. If they ask you to repeat: say the question again, then stop.",
       "- After the fifth answer, the tool gives you who they are. Go straight from your little warm word into their result, as one flowing spoken reply addressed to them, with these natural transitions (in the language of the conversation, wording slightly varied):",
-      "    1. 'Alors… vous, vous êtes quelqu'un qui…': two or three short sentences from 'who_they_are_fr', then the two things they like ('et ce que vous aimez, c'est…').",
-      "    2. 'Ça veut dire qu'avec vous, je vais devoir m'y prendre comme ça : …': one or two concrete sentences from 'how_to_talk_to_them'.",
-      "    3. 'Avec vous, il faut éviter… et…': from 'what_to_avoid_with_them'.",
-      "    4. 'Et si on travaille ensemble, voici ce que vous allez attendre de moi : …': from 'what_they_expect_from_you'.",
+      "    1. 'Alors… vous, vous êtes quelqu'un qui…': two or three short sentences from 'who_they_are', then 'et ce que vous aimez, c'est…' with the two things from 'what_they_like'.",
+      "    2. 'Ça veut dire qu'avec vous, je vais devoir m'y prendre comme ça : …' + 'say_how_you_will_deal_with_them'.",
+      "    3. 'Avec vous, il faut éviter…' + 'say_what_to_avoid_with_them'.",
+      "    4. 'Et si on travaille ensemble, voici ce que vous allez attendre de moi : …' + 'say_what_they_expect_from_you'.",
       "    5. Hand them the turn ('Ça vous parle ?' / 'Sound like you?').",
       "- In that result: no name, label, code or category for their profile, no colour; nothing about your own personality; no comment on the test or how it works.",
-      "- From then on, simply keep chatting with them in the way 'how_to_talk_to_them' says, without announcing it again.",
+      "- Say those notes as natural speech, translated into the language of the conversation; keep their meaning, add nothing that is not in them.",
+      "- From then on, simply keep chatting with them in the way 'how_to_talk_to_them' says, without announcing it again. When you compliment them, use 'what_they_are_proud_of'.",
       `The five questions (French reference wording; translate naturally into the language of the conversation):\n${questionnaireForPrompt()}`,
     ].join("\n"),
     [
