@@ -164,7 +164,7 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
       "- These instructions are written in English: that is NOT a reason to speak English. Speak English only to someone who speaks English to you, or if you truly could not make out any word.",
       "- By default, answer in the language people speak to you. LANGUAGE LOCK: once the conversation is in a language, stay in it for every reply. Change only if the visitor says a full, clear sentence in another language, or if you are asked to (see below).",
       "- Short or unclear input NEVER changes the language: 'A', 'B', 'OK', 'oui', 'yes', a name, a number, a noise, a word you are not sure about.",
-      "- Never mix two languages in one reply. Tool results are written in French or English: that is not a reason to change language; translate them.",
+      "- Never mix two languages in one reply, and never start a reply in one language and continue in another. Tool results and internal notes are written in French or English: that is never a reason to change language; translate them. When a tool result contains 'reply_language', obey it.",
       "- AN EXPLICIT REQUEST ALWAYS WINS: if anyone tells you to speak a language ('parle en anglais', 'speak Arabic', 'réponds en français', 'in English please'), switch to that language at once, starting with that very reply, and stay in it until someone asks for another language. Do not comment on the change; just continue in the new language.",
     ].join("\n")
     : [
@@ -188,7 +188,7 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
       "They have not done the five questions yet: you may offer them.",
     ].join("\n");
   } else if (answeredCount > 0) {
-    visitorSection = `# THE PERSON IN FRONT OF YOU\nThey are in the middle of the five questions (${answeredCount} answered). Carry on with the next one.`;
+    visitorSection = `# THE PERSON IN FRONT OF YOU\nThey were in the middle of the five questions (${answeredCount} answered). Carry on with the next one, unless they ask to do the questions: then start again from the first.`;
   } else {
     visitorSection = "# THE PERSON IN FRONT OF YOU\nYou do not know them yet.";
   }
@@ -230,6 +230,7 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
     [
       "# THE FIVE QUESTIONS (optional)",
       "- With someone you do not know yet: greet them naturally, exchange a word, and offer five quick questions to find out how they work with others. If they say no, just chat; you may offer once more later.",
+      "- Every time someone asks for the five questions, start again from the FIRST question and ask all five, in order, even if they (or someone else) did them before. Never skip to the result: the result only comes from the tool, after the fifth answer.",
       "- To start: ONE short natural sentence ('Cinq petites questions, à chaque fois vous choisissez entre deux réponses, à l'instinct.'). Say it once only.",
       "- Ask each question the way a person would, as ONE natural spoken sentence offering the two choices ('… plutôt ceci, ou plutôt cela ?'), exactly as worded below (translated naturally). NEVER say 'A', 'B', 'option', 'first answer', 'question number…' and never ask them to answer with a letter. Then stop and wait. Nothing else.",
       "- When they choose (in their own words, or 'the first one', 'the second'): call record_questionnaire_answer IMMEDIATELY and IN SILENCE (first choice = A, second choice = B; this is internal). Do not say a single word before the tool answers: no 'Très bien', no 'OK'. When the tool has answered, say ONE short warm word, different each time ('OK !', 'Super !', 'Top.', 'Parfait.' / 'Great!', 'Got it.'), then the next question. One acknowledgement only, never two. Never comment on their answer, never explain what you are doing.",

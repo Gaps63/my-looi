@@ -13,7 +13,8 @@ import {
 import { useConversationStore } from "../store/conversation";
 import { useUserStore } from "../store/user";
 import { DISC_TOOL_NAMES, executeDiscReactionTool } from "../disc/disc-reaction";
-import { DISC_QUESTIONNAIRE_TOOL_NAMES, executeDiscQuestionnaireTool } from "../disc/disc-questionnaire-tools";
+import { DISC_QUESTIONNAIRE_TOOL_NAMES, expireStaleDiscVisitor, executeDiscQuestionnaireTool } from "../disc/disc-questionnaire-tools";
+import { conversationLanguageReminder, noteRobotSpoke } from "../disc/disc-language-tracker";
 import { SMART_BRAIN_PITCH_TOOL, executePitchTool } from "../disc/disc-pitch";
 import { getResponseLanguageName, isResponseLanguage } from "../language/response-language";
 import { captureExplicitLookHereStill } from "../vision/look-here";
@@ -230,6 +231,8 @@ export class RealtimePcmConversationService {
     this.active = true;
     this.configured = false;
     this.pitchMode = "off";
+    // Never start a session with test answers left over from an earlier visitor.
+    expireStaleDiscVisitor();
     this.toolFollowUpPending = false;
     this.silentWaitPending = false;
     this.reactionNeedsSpeechCheck = false;
@@ -788,6 +791,7 @@ export class RealtimePcmConversationService {
       if (this.localPhysicalCommandInFlight || this.localVisualCommandInFlight) return;
       const transcript = String(event.transcript ?? "").trim();
       if (transcript) this.assistantTranscript = transcript;
+      if (transcript) noteRobotSpoke(transcript);
       useConversationStore.getState().setStreamingText(this.assistantTranscript);
       return;
     }
@@ -1104,6 +1108,9 @@ export class RealtimePcmConversationService {
       } else if (DISC_QUESTIONNAIRE_TOOL_NAMES.has(name)) {
         output = executeDiscQuestionnaireTool(name, args);
         if (name === "record_questionnaire_answer" && output.next_question) this.nextQuestionCheck = true;
+        // The person in front of the robot changed (new test, or result just obtained):
+        // refresh the session instructions so they describe the right person.
+        if (output.visitor_changed) this.applySessionPreferences("disc-visitor-changed");
       } else if (name === SMART_BRAIN_PITCH_TOOL) {
         output = executePitchTool(args);
         this.enterPitchMode();
@@ -1248,7 +1255,7 @@ export class RealtimePcmConversationService {
           role: "system",
           content: [{
             type: "input_text",
-            text: `You have just said aloud: "${spoken.slice(0, 200)}". Do not repeat it and do not add another acknowledgement word ('OK', 'Super', 'Très bien'…): continue directly with what comes next.`,
+            text: `${conversationLanguageReminder()} You have just said aloud: "${spoken.slice(0, 200)}". Do not repeat it and do not add another acknowledgement word: continue directly with what comes next.`,
           }],
         },
       });
