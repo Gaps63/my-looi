@@ -53,3 +53,14 @@ export const DISC_ROBOT_TASTE: Record<DiscColor, { good: string; bad: string }> 
     bad: "being rushed, someone deciding in its place, ignoring the consequences for others",
   },
 };
+
+/**
+ * Only used when the person asks directly how to deal with them
+ * ("si je suis fâché, comment tu t'y prends ?", "qu'est-ce qu'il faut éviter avec moi ?").
+ */
+export const DISC_IF_ASKED_GUIDE: Record<DiscColor, string> = {
+  red: "What they want to avoid above all: failure. When upset they become authoritarian, want to handle everything and insist, out of fear of getting no result. 'I'm doing my best' or 'it's planned' does not calm them: they need a concrete commitment (a date, a time, a deliverable). Never water things down with them.",
+  blue: "What they want to avoid above all: a mistake. When upset they become firm and demanding, set rules and may block, because something is imprecise or out of control. 'We just have to adapt' or 'it will be done' makes it worse: give them back control with precise facts and clear steps.",
+  yellow: "What they want to avoid above all: reproaches, which they take personally. When upset they withdraw and ask for a break, because they feel smothered by too many demands. Insisting, invoking urgency or procedure, or pushing them to talk makes it worse: give them space, then start again from them, simply.",
+  green: "What they want to avoid above all: regrets. When upset they feel guilty, justify themselves, slow down and over-think, worrying about consequences for others. Asking them to decide right now makes it worse: give them reassuring meaning and time.",
+};

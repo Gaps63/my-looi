@@ -13,6 +13,8 @@ export type DiscChoice = "A" | "B";
 export type DiscQuestion = {
   number: 1 | 2 | 3 | 4 | 5;
   prompt: string;
+  /** Formulation orale naturelle, sans « A » ni « B » (première option = A, seconde = B). */
+  spoken: string;
   options: Record<DiscChoice, { label: string; letter: string }>;
 };
 
@@ -20,26 +22,31 @@ export const DISC_QUESTIONS: readonly DiscQuestion[] = [
   {
     number: 1,
     prompt: "Aux yeux des autres, vous êtes plutôt…",
+    spoken: "Aux yeux des autres, vous êtes plutôt démonstratif et dynamique… ou plutôt calme et réfléchi ?",
     options: { A: { label: "Démonstratif et dynamique", letter: "M" }, B: { label: "Calme et réfléchi", letter: "R" } },
   },
   {
     number: 2,
     prompt: "Pour prendre une décision, mieux vaut…",
+    spoken: "Pour prendre une décision, mieux vaut être factuel, parce que les détails sont importants… ou écouter son intuition ?",
     options: { A: { label: "Être factuel : les détails sont importants", letter: "O" }, B: { label: "Écouter son intuition", letter: "I" } },
   },
   {
     number: 3,
     prompt: "Le pire, c'est…",
+    spoken: "Pour vous, le pire, c'est quelqu'un qui n'est pas chaleureux… ou quelqu'un qui n'est pas raisonnable ?",
     options: { A: { label: "Quelqu'un qui n'est pas chaleureux", letter: "E" }, B: { label: "Quelqu'un qui n'est pas raisonnable", letter: "D" } },
   },
   {
     number: 4,
     prompt: "Aux yeux des autres, vous êtes plutôt…",
+    spoken: "Aux yeux des autres, vous êtes plutôt organisé… ou plutôt souple ?",
     options: { A: { label: "Organisé", letter: "P" }, B: { label: "Souple", letter: "A" } },
   },
   {
     number: 5,
     prompt: "Le pire, c'est…",
+    spoken: "Et le pire, c'est trop de sécurité… ou pas assez de sécurité ?",
     options: { A: { label: "Trop de sécurité", letter: "T" }, B: { label: "Pas assez de sécurité", letter: "N" } },
   },
 ] as const;
@@ -69,16 +76,17 @@ export function nextUnansweredQuestion(answers: DiscAnswers): DiscQuestion | nul
 export function describeQuestionForModel(question: DiscQuestion): Record<string, unknown> {
   return {
     number: question.number,
-    question_fr: question.prompt,
-    option_A_fr: question.options.A.label,
-    option_B_fr: question.options.B.label,
+    say_fr: question.spoken,
+    first_option_is: "A",
+    second_option_is: "B",
+    note: "A and B are only for record_questionnaire_answer. Never say the letters aloud.",
   };
 }
 
 /** Texte compact décrivant les 5 questions, inséré dans le prompt. */
 export function questionnaireForPrompt(): string {
   return DISC_QUESTIONS.map((question) =>
-    `Q${question.number}. ${question.prompt} A = « ${question.options.A.label} » / B = « ${question.options.B.label} »`
+    `Q${question.number}. « ${question.spoken} » (record A = ${question.options.A.label} / B = ${question.options.B.label})`
   ).join("\n");
 }
 

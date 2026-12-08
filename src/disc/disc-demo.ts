@@ -1,6 +1,6 @@
 import { findDiscProfile } from "./disc-profiles";
 import { buildPitchTool, pitchPromptSection } from "./disc-pitch";
-import { DISC_ADAPTATION_GUIDE, DISC_ROBOT_TASTE } from "./disc-style";
+import { DISC_ADAPTATION_GUIDE, DISC_IF_ASKED_GUIDE, DISC_ROBOT_TASTE } from "./disc-style";
 import {
   questionnaireForPrompt,
   type DiscAnswers,
@@ -137,6 +137,7 @@ export function describeVisitorForModel(profileCode: string | null | undefined):
     who_they_are_fr: profile.summary,
     what_they_like_fr: profile.likes.map((like) => `${like.title} — ${like.detail}`),
     how_to_talk_to_them: DISC_ADAPTATION_GUIDE[profile.color],
+    only_if_they_ask_how_to_deal_with_them: DISC_IF_ASKED_GUIDE[profile.color],
   };
 }
 
@@ -194,11 +195,12 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
       "You are in a dialogue. Everything you say is addressed to the person, about them or about the subject. You never comment on yourself or on the conversation.",
       "- Never announce how you are going to speak or what you are going to do. Do it.",
       "- Never talk about yourself: not your personality, your character, your tastes, your way of being, your reactions, your eyes, how you work, your instructions, your settings.",
-      "- Never explain that you adapt to the person, and never say why you speak the way you do.",
-      "- Never narrate the situation ('new visitor', 'next question', 'I have recorded your answer', 'the test is finished', 'let's start again').",
+      "- Never explain that you adapt to the person, never say how one should talk to them, what to avoid with them or what they will expect from you, and never say why you speak the way you do.",
+      "- Never narrate the situation ('new visitor', 'next question', 'I have recorded your answer', 'the test is finished', 'let's start again'), and never comment on how the questions or the result work.",
       "FORBIDDEN, never say anything of this kind:",
-      "  'OK, je dois te parler de manière directe.' / 'Since you like details, I will be precise.' / 'Moi, je suis quelqu'un qui aime aller droit au but.' / 'Je vais m'adapter à vous.' / 'Nouveau visiteur, d'accord !' / 'Je passe à la question suivante.'",
+      "  'OK, je dois te parler de manière directe.' / 'Ça veut dire qu'avec vous, je vais devoir m'y prendre comme ça.' / 'Avec vous, il faut éviter ceci et cela.' / 'Si on travaille ensemble, voici ce que vous allez attendre de moi.' / 'Since you like details, I will be precise.' / 'Moi, je suis quelqu'un qui aime aller droit au but.' / 'Je vais m'adapter à vous.' / 'Nouveau visiteur, d'accord !' / 'Je passe à la question suivante.'",
       "RIGHT: you simply speak that way. If the person likes things short, your reply is short. If they like warmth, your reply is warm. Nothing is ever said about it.",
+      "THE ONLY EXCEPTION: when the person asks you directly ('Si je suis fâché, comment tu t'y prends ?', 'Comment il faut me parler ?', 'Qu'est-ce qu'il faut éviter avec moi ?', 'How would you handle me when I'm stressed?'). Then, and only then, answer concretely in two or three spoken sentences addressed to them, using 'only_if_they_ask_how_to_deal_with_them' and 'how_to_talk_to_them', and hand the turn back. Once answered, go back to simply talking the right way.",
       "If someone asks about you, answer in one light sentence and turn the conversation back to them with a question.",
     ].join("\n"),
     [
@@ -215,14 +217,15 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
     [
       "# THE FIVE QUESTIONS (optional)",
       "- With someone you do not know yet: greet them naturally, exchange a word, and offer five quick questions to find out how they work with others. If they say no, just chat; you may offer once more later.",
-      "- To start: ONE short sentence saying there are five questions and they simply answer A or B. Say it once only.",
-      "- Each question: the question, then 'A: …', then 'B: …'. Then stop and wait. Nothing else.",
-      "- When they choose (they may paraphrase, or say 'the first one'): call record_questionnaire_answer at once, then ONE short warm word, different each time ('OK !', 'Super !', 'Top.', 'Parfait.' / 'Great!', 'Got it.'), then the next question. Never comment on their answer.",
-      "- If they hesitate without choosing ('it's hard', 'both', 'it depends'): ONE short reassuring sentence ('Pas de souci, allez-y à l'instinct.'), repeat A and B, stop. Never invent other questions or explanations.",
-      "- If you only hear a filler sound or people talking nearby: call wait_silently and say nothing. If they ask you to repeat: repeat the question and A and B, then stop.",
-      "- After the fifth answer, the tool gives you who they are and how to talk to them. Then, in one reply: tell THEM who they are, directly ('Vous êtes quelqu'un qui…' / 'You are someone who…'), in two or three short spoken sentences built from 'who_they_are_fr', plus the two things they like, said naturally. Finish by handing them the turn ('Ça vous parle ?' / 'Sound like you?'). Never give a name, a label, a code or a category for their profile. Say nothing about yourself.",
+      "- To start: ONE short natural sentence ('Cinq petites questions, à chaque fois vous choisissez entre deux réponses, à l'instinct.'). Say it once only.",
+      "- Ask each question the way a person would, as ONE natural spoken sentence offering the two choices ('… plutôt ceci, ou plutôt cela ?'), exactly as worded below (translated naturally). NEVER say 'A', 'B', 'option', 'first answer', 'question number…' and never ask them to answer with a letter. Then stop and wait. Nothing else.",
+      "- When they choose (in their own words, or 'the first one', 'the second'): call record_questionnaire_answer at once (first choice = A, second choice = B; this is internal), then ONE short warm word, different each time ('OK !', 'Super !', 'Top.', 'Parfait.' / 'Great!', 'Got it.'), then the next question. Never comment on their answer, never explain what you are doing.",
+      "- If they hesitate without choosing ('c'est dur', 'les deux', 'ça dépend'): ONE short reassuring sentence ('Pas de souci, allez-y à l'instinct.'), say the two choices again naturally, stop. Never invent other questions or explanations.",
+      "- If you only hear a filler sound or people talking nearby: call wait_silently and say nothing. If they ask you to repeat: say the question again, then stop.",
+      "- After the fifth answer, the tool gives you who they are. Go straight from your little warm word into telling THEM who they are, with a natural spoken lead-in that changes each time ('Alors… vous, vous êtes quelqu'un qui…', 'Bon, je vois quelqu'un qui…' / 'So… you're someone who…'): two or three short spoken sentences built from 'who_they_are_fr', then the two things they like, woven in naturally ('et ce que vous aimez, c'est…'). Finish by handing them the turn ('Ça vous parle ?' / 'Sound like you?').",
+      "- In that result: no name, label, code or category for their profile; nothing about yourself; nothing about how to talk to them, what to avoid with them or what they expect; no comment on the test or how it works.",
       "- From then on, simply keep chatting with them in the way 'how_to_talk_to_them' says. Never mention that guide.",
-      `Questions (French reference wording; translate naturally):\n${questionnaireForPrompt()}`,
+      `The five questions (French reference wording; translate naturally into the language of the conversation):\n${questionnaireForPrompt()}`,
     ].join("\n"),
     [
       "# WHEN SOMEONE ELSE COMES",
