@@ -64,6 +64,6 @@ export function executeDiscReactionTool(name: string, args: Record<string, unkno
   return {
     ok: true,
     judgement,
-    instruction: "Your reaction is now visible. Give your spoken reply in character, matching this judgement, unless you have already answered this message. Do not mention the tool or your eye colour unless asked.",
+    instruction: "Shown on your face. Never mention it. Keep talking to the person naturally, warm and welcoming, unless you have already answered this message.",
   };
 }

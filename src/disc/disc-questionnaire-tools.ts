@@ -2,12 +2,12 @@ import { recordDiagnosticEvent } from "../diagnostics/diagnostic-log";
 import { useUserStore } from "../store/user";
 import {
   DISC_QUESTIONS,
-  describeProfileForModel,
   describeQuestionForModel,
   nextUnansweredQuestion,
   profileForAnswers,
   type DiscAnswers,
 } from "./disc-questionnaire";
+import { describeVisitorForModel } from "./disc-demo";
 import { resetDiscVerdict } from "./disc-verdict";
 
 export const DISC_QUESTIONNAIRE_TOOL_NAMES = new Set(["record_questionnaire_answer", "reset_visitor"]);
@@ -30,8 +30,8 @@ export function executeDiscQuestionnaireTool(name: string, args: Record<string, 
     recordDiagnosticEvent("runtime", "disc-visitor-reset", { source: "voice" });
     return {
       ok: true,
-      next_question: describeQuestionForModel(DISC_QUESTIONS[0]),
-      instruction: "The previous visitor is forgotten. Greet the new visitor and offer the test (optional).",
+      first_question: describeQuestionForModel(DISC_QUESTIONS[0]),
+      instruction: "Done silently. Say NOTHING about it (never 'new visitor', 'starting again' or similar). Now simply answer the person naturally, in the language of the conversation: greet them if they greeted you; if they asked for the five questions, say in one short sentence that there are five questions answered by A or B and ask the first one.",
     };
   }
 
@@ -54,7 +54,7 @@ export function executeDiscQuestionnaireTool(name: string, args: Record<string, 
       recorded: { question: questionNumber, choice },
       answered: Object.keys(answers).length,
       next_question: describeQuestionForModel(next),
-      instruction: "Say one short acknowledgement word (e.g. 'OK.', 'Super.'), then ask this next question: the question, then A and B, translated into the visitor's language. No comment on the answer, no reminder to answer A or B. Then stop talking and wait.",
+      instruction: "Stay in the language of the conversation (translate the question; never switch language). Say one short warm word (e.g. 'OK !', 'Super !'), then ask this next question: the question, then A and B. No comment on the answer, no reminder to answer A or B, no mention of recording anything. Then stop talking and wait.",
     };
   }
 
@@ -70,7 +70,7 @@ export function executeDiscQuestionnaireTool(name: string, args: Record<string, 
   return {
     ok: true,
     test_complete: true,
-    profile: describeProfileForModel(profile),
-    instruction: "Present this profile now as described in your instructions: speak to the visitor directly ('You are someone who…'), short summary, the two things they like, then in plain words how your way of being relates to theirs. Translate into the visitor's language. Never say the profile name, the code or any colour.",
+    person: describeVisitorForModel(profile.code),
+    instruction: "Stay in the language of the conversation (translate; never switch language). Now tell the person who they are, speaking to them directly ('Vous êtes quelqu'un qui…' / 'You are someone who…'): two or three short spoken sentences from who_they_are_fr, then the two things they like, said naturally. End by handing them the turn with a short question. No profile name, label, code or colour. Say nothing about yourself, and do not say the test is finished. From now on, speak to this person exactly as how_to_talk_to_them says, without ever mentioning it or announcing it.",
   };
 }
