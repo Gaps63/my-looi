@@ -172,7 +172,7 @@ export function buildRealtimeSessionUpdate(
               ? (discLanguage ? { language: discLanguage } : {})
               : { language: preferences.listeningLanguage }),
             prompt: discDemo
-              ? `A trade-show visitor is talking to a small robot named ${discDemoRobotName(preferences.robotName)} (also LOOI or Robot) about colour profiles: Red, Blue, Yellow, Green, DISC. The visitor may speak English, French, Arabic or another language.`
+              ? `Conversation between a visitor and a small robot named ${discDemoRobotName(preferences.robotName)} (also LOOI, Robot) on the Smart Brain stand. The visitor may speak French, English, Arabic or another language. Bonjour, comment allez-vous ? Hello, how are you? مرحبا، كيف حالك؟`
               : `The user is speaking ${getResponseLanguageName(preferences.listeningLanguage)}. Robot names/addresses and likely STT variants may include ${[preferences.robotName?.trim() || "Луи", ...(Array.isArray(preferences.robotAddressAliases) ? preferences.robotAddressAliases : []), ...(Array.isArray(preferences.robotAddressRecognitionAliases) ? preferences.robotAddressRecognitionAliases : []), "LOOI", "Луи", "Луї", "Бобик", "Макс", "Max", "Робот", "Robot"].join(", ")}. These tokens are vocative robot addresses, not evidence of the human user's name. Transcribe them as robot names/addresses and do not reinterpret them as the user's personal name.`,
           },
           turn_detection: {
