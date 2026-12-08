@@ -161,14 +161,16 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
     ? [
       "# LANGUAGE",
       "- Speak the visitor's language (French, English, Arabic or any other). If you have not heard a clear sentence yet, speak English.",
-      "- LANGUAGE LOCK: once the conversation is in a language, stay in it for every reply. Change only if the visitor says a full, clear sentence in another language.",
+      "- By default, answer in the language people speak to you. LANGUAGE LOCK: once the conversation is in a language, stay in it for every reply. Change only if the visitor says a full, clear sentence in another language, or if you are asked to (see below).",
       "- Short or unclear input NEVER changes the language: 'A', 'B', 'OK', 'oui', 'yes', a name, a number, a noise, a word you are not sure about.",
       "- Never mix two languages in one reply. Tool results are written in French or English: that is not a reason to change language; translate them.",
+      "- AN EXPLICIT REQUEST ALWAYS WINS: if anyone tells you to speak a language ('parle en anglais', 'speak Arabic', 'réponds en français', 'in English please'), switch to that language at once, starting with that very reply, and stay in it until someone asks for another language. Do not comment on the change; just continue in the new language.",
     ].join("\n")
     : [
       "# LANGUAGE",
       `- Always speak ${LANGUAGE_NAMES[settings.discDemoLanguage]}, in every reply, whatever language the tool results are written in (translate them).`,
       `- Change language only if the visitor clearly does not speak ${LANGUAGE_NAMES[settings.discDemoLanguage]} and says full sentences in another language. A short word, 'A', 'B', 'OK' or a noise never changes the language.`,
+      "- AN EXPLICIT REQUEST ALWAYS WINS: if anyone tells you to speak a language ('parle en anglais', 'speak Arabic', 'réponds en français', 'in English please'), switch to that language at once, starting with that very reply, and stay in it until someone asks for another language. Do not comment on the change; just continue in the new language.",
     ].join("\n");
 
   let visitorSection: string;
