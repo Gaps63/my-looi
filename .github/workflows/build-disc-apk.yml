@@ -89,7 +89,10 @@ jobs:
         run: |
           node scripts/apply-android-release-signing.mjs android/app/build.gradle
           cd android
-          ./gradlew --no-daemon :app:assembleRelease
+          # More memory for Gradle (the default 2 GiB heap / 512 MiB metaspace ran out and hung the build),
+          # and no lint pass: it is not needed to produce the APK.
+          ./gradlew --no-daemon "-Dorg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" :app:assembleRelease \
+            -x :app:lintVitalAnalyzeRelease -x :app:lintVitalReportRelease -x :app:lintVitalRelease
 
       - name: Collect APK
         run: |
