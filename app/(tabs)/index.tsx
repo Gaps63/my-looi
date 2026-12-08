@@ -34,6 +34,7 @@ import regularSymbolWeight from "expo-symbols/androidWeights/regular";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { DISC_BUILD_NUMBER } from "@/src/disc/build-info";
 
 
 
@@ -313,7 +314,7 @@ export default function IndexScreen() {
             robotConnectionMode === "connected" && styles.robotReconnectTextConnected,
             robotConnectionMode === "error" && styles.robotReconnectTextError,
           ]}>
-            🤖 {robotConnectionLabel}
+            🤖 {robotConnectionLabel}{discDemoEnabled ? ` · v${DISC_BUILD_NUMBER}` : ""}
           </Text>
         </Pressable>
       ) : null}
