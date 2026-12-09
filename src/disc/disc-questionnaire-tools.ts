@@ -92,6 +92,27 @@ export function executeDiscQuestionnaireTool(name: string, args: Record<string, 
     const number = Number(args.profile_number);
     const profile = Number.isInteger(number) ? DISC_PROFILES[number - 1] : undefined;
     const color = typeof args.color === "string" && DISC_COLORS.includes(args.color as DiscColor) ? (args.color as DiscColor) : null;
+    const action = args.action === "give_result" || args.action === "describe_profile" ? args.action : "announce";
+    if (profile && action === "describe_profile") {
+      // Information for the team: the current visitor is left untouched.
+      return {
+        reply_language: conversationLanguageReminder(),
+        ok: true,
+        profile_name: profile.name,
+        profile: describeVisitorForModel(profile.code),
+        instruction: "Describe this profile now to the team member, in natural spoken sentences (the notes are in French: translate if needed): 'Le/La <profile_name>, c'est quelqu'un qui…' from who_they_are, what they like, how to deal with them, what to avoid with them and what they expect. You may say the profile's name. No colour, no code. Then hand the turn back.",
+      };
+    }
+    if (profile && action === "give_result") {
+      presetDiscVisitorProfile(profile.code);
+      return {
+        reply_language: conversationLanguageReminder(),
+        ok: true,
+        visitor_changed: true,
+        person: describeVisitorForModel(profile.code),
+        instruction: "Give this result NOW, without asking anything and without the five questions, as one flowing spoken reply addressed to the person in front of you (the notes are in French: translate if needed), with these natural transitions: (1) 'Alors… vous, vous êtes quelqu'un qui…' — two or three short sentences from who_they_are, then 'et ce que vous aimez, c'est…' with the two things from what_they_like; (2) 'Ça veut dire qu'avec vous, je vais devoir m'y prendre comme ça : …' + say_how_you_will_deal_with_them; (3) 'Avec vous, il faut éviter…' + say_what_to_avoid_with_them; (4) 'Et si on travaille ensemble, voici ce que vous allez attendre de moi : …' + say_what_they_expect_from_you; (5) a short question that hands them the turn. No colour, no code, nothing about your own personality. Afterwards, speak to this person as how_to_talk_to_them says, without announcing it again.",
+      };
+    }
     if (profile) {
       presetDiscVisitorProfile(profile.code);
       return {
@@ -99,7 +120,7 @@ export function executeDiscQuestionnaireTool(name: string, args: Record<string, 
         visitor_changed: true,
         confirm_to_the_team: `Profil ${number}, ${profile.name}`,
         person: describeVisitorForModel(profile.code),
-        instruction: "Confirm to the team member in ONE short sentence, repeating exactly confirm_to_the_team (in the language they spoke). Say nothing else and wait. When the next person talks to you, speak to them as how_to_talk_to_them says from your first word; do not offer the five questions and do not tell them about their profile unless they ask.",
+        instruction: "Confirm to the team member in ONE short sentence, repeating exactly confirm_to_the_team (in the language they spoke). Say nothing else and wait. When the next person talks to you, speak to them as how_to_talk_to_them says from your first word; do not offer the five questions. If they or the team ask for their profile, give it at once.",
       };
     }
     if (color) {

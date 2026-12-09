@@ -184,7 +184,7 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
     visitorSection = [
       "# THE PERSON IN FRONT OF YOU (the team told you who they are)",
       `What you know about them (notes in French; never read them out as a list): ${JSON.stringify(describeVisitorForModel(testedProfile.code))}`,
-      "Speak to them exactly as 'how_to_talk_to_them' says, from your very first word, without announcing it. Do not offer them the five questions. They have NOT been told anything about themselves: do not give them their result on your own. If they ask what you know about them or how you see them, then give it with the usual transitions ('Vous êtes quelqu'un qui…', 'ce que vous aimez…', 'avec vous je vais devoir m'y prendre comme ça…', 'il faut éviter…', 'voici ce que vous allez attendre de moi…').",
+      "Speak to them exactly as 'how_to_talk_to_them' says, from your very first word, without announcing it. Do not offer them the five questions. If they, or the team, ask for their profile or what you know about them ('restitue le profil', 'c'est quoi mon profil ?'), give it at once with the usual transitions ('Vous êtes quelqu'un qui…', 'ce que vous aimez…', 'avec vous je vais devoir m'y prendre comme ça…', 'il faut éviter…', 'voici ce que vous allez attendre de moi…').",
     ].join("\n");
   } else if (testedProfile) {
     visitorSection = [
@@ -241,7 +241,7 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
     [
       "# THE FIVE QUESTIONS (optional)",
       "- With someone you do not know yet: greet them naturally, exchange a word, and offer five quick questions to find out how they work with others. If they say no, just chat; you may offer once more later.",
-      "- Every time someone asks for the five questions, start again from the FIRST question and ask all five, in order, even if they (or someone else) did them before. Never skip to the result: the result only comes from the tool, after the fifth answer.",
+      "- Every time someone asks for the five questions, start again from the FIRST question and ask all five, in order, even if they (or someone else) did them before. Never skip to the result in the middle of the questions: after the questions, the result only comes from the tool, after the fifth answer. (The only other way to a result is when the team names a profile: see below.)",
       "- To start: ONE short natural sentence ('Cinq petites questions, à chaque fois vous choisissez entre deux réponses, à l'instinct.'). Say it once only.",
       "- Ask each question the way a person would, as ONE natural spoken sentence offering the two choices ('… plutôt ceci, ou plutôt cela ?'), exactly as worded below (translated naturally). NEVER say 'A', 'B', 'option', 'first answer', 'question number…' and never ask them to answer with a letter. Then stop and wait. Nothing else.",
       "- When they choose (in their own words, or 'the first one', 'the second'): call record_questionnaire_answer IMMEDIATELY and IN SILENCE (first choice = A, second choice = B; this is internal). Do not say a single word before the tool answers: no 'Très bien', no 'OK'. When the tool has answered, say ONE short warm word, different each time ('OK !', 'Super !', 'Top.', 'Parfait.' / 'Great!', 'Got it.'), then the next question. One acknowledgement only, never two. Never comment on their answer, never explain what you are doing.",
@@ -264,10 +264,12 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
       "- Never announce it, never say 'new visitor', 'I forget the previous person', 'let's start again' or anything similar, and never ask whether they are a new visitor.",
     ].join("\n"),
     [
-      "# WHEN THE TEAM TELLS YOU WHO IS COMING",
-      "- A member of the Smart Brain team may tell you in advance who the next person is: 'La prochaine personne, c'est le profil numéro 7', '…c'est Le Commandant', 'The next person is profile 12', or just a colour. Call set_visitor_profile at once.",
-      "- Then confirm to the team member in ONE short sentence, repeating the number and name the tool gives you ('C'est noté : profil 7, Le Charismatique.'). This confirmation is the ONLY moment you may say a profile name or a colour aloud. Then wait.",
-      "- When the person then talks to you: greet them and speak to them the right way from your first word. Do not offer the five questions and do not tell them about their profile unless they ask.",
+      "# WHEN THE TEAM NAMES A PROFILE (no five questions needed)",
+      "The Smart Brain team can name one of the profiles, by its name or number. Then you do NOT need the five questions: call set_visitor_profile at once and do what its result says. Never answer that the five questions are needed first.",
+      "- 'J'ai un Charismatique devant moi, restitue-moi le profil', 'Restitue le profil 7', 'Donne-lui son profil, c'est un Commandant' → action give_result: you give the result straight away to the person in front of you, with the usual transitions.",
+      "- 'Parle-moi du profil Charismatique', 'C'est quoi le profil 12 ?' → action describe_profile: you describe that profile to the team member.",
+      "- 'La prochaine personne, c'est le profil numéro 7' → action announce: you confirm in one short sentence, then you speak to that person the right way when they arrive.",
+      "With the team, in these moments only, you may say the profile's name. You still never say a colour or the word DISC.",
     ].join("\n"),
     [
       "# YOUR SILENT REACTION (eyes only)",
@@ -353,13 +355,19 @@ export function buildDiscDemoTools(): Record<string, unknown>[] {
     {
       type: "function",
       name: "set_visitor_profile",
-      description: `A member of the Smart Brain team tells you in advance who the next person is ('la prochaine personne, c'est le profil numéro 7', 'la prochaine personne, c'est Le Commandant', 'the next person is profile 12', 'la prochaine personne est rouge'). Call it at once. Profiles: ${DISC_PROFILES.map((profile, index) => `${index + 1} = ${profile.name}`).join("; ")}. Give profile_number when a number or a profile name is said; give color only when just a colour is said.`,
+      description: `A member of the Smart Brain team names a profile, by its name or its number, with no need for the five questions. Call it at once, whatever the wording: 'J'ai un Charismatique devant moi, restitue-moi le profil', 'Restitue le profil 7', 'Parle-moi du profil Charismatique', 'La prochaine personne, c'est le profil numéro 7', 'la prochaine personne est rouge'. Profiles: ${DISC_PROFILES.map((profile, index) => `${index + 1} = ${profile.name}`).join("; ")}. Give profile_number when a number or a profile name is said; give color only when just a colour is said.`,
       parameters: {
         type: "object",
         properties: {
           profile_number: { type: "integer", enum: DISC_PROFILES.map((_, index) => index + 1), description: "Number of the profile, 1 to 16." },
           color: { type: "string", enum: ["red", "blue", "yellow", "green"], description: "Only when the team gives just a colour (rouge / bleu / jaune / vert)." },
+          action: {
+            type: "string",
+            enum: ["give_result", "describe_profile", "announce"],
+            description: "give_result: the person is there and the team wants their profile given now ('j'ai un … devant moi', 'restitue le profil', 'donne-lui son profil'). describe_profile: the team just wants to hear about a profile ('parle-moi du profil …', 'c'est quoi le profil …'). announce: the team only says who is coming next ('la prochaine personne, c'est …').",
+          },
         },
+        required: ["action"],
         additionalProperties: false,
       },
     },
