@@ -39,6 +39,6 @@ assert.match(nativePcm, /MediaRecorder\.AudioSource\.VOICE_COMMUNICATION/);
 assert.match(nativePcm, /AcousticEchoCanceler\.create/);
 assert.doesNotMatch(nativePcm, /NoiseSuppressor\.create|AutomaticGainControl\.create/);
 const nativeHash = crypto.createHash("sha256").update(nativePcm).digest("hex");
-assert.equal(nativeHash, "667938b5ce3c8c2991b23f1d24661ef5db914a504482ded186f570c1614d77cc");
+assert.equal(nativeHash, "31ad97a463b7e5b689fdf36440da781a3052442ceed2cf672d26f4756b05b2ae");
 
 console.log("v2.1.143 settings/face/voice-volume regression: PASS");

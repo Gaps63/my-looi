@@ -28,6 +28,7 @@ import {
   getRealtimePcmAudioModule,
   type RealtimePcmAudioDataEvent,
   type RealtimePcmAudioStatus,
+  type RealtimePcmExternalOutput,
 } from "../../modules/local-realtime-audio-capture/realtime-pcm";
 import { kwsAudioFeeder } from "./kws-audio-feeder";
 import {
@@ -131,6 +132,9 @@ export class RealtimePcmConversationService {
   private responseStatus = "unknown";
   private pendingPreroll: { samples: number[]; sampleRate: number } | null = null;
   private speakerRouteActive = false;
+  /** DISC fork: Bluetooth / wired output in use for this session (opt-in setting), else null. */
+  private externalOutput: RealtimePcmExternalOutput | null = null;
+  private externalEchoGuardUntil = 0;
   private lastCaptureRmsLogAt = 0;
   private captureLevelWindowFrames = 0;
   private captureLevelWindowEnergy = 0;
@@ -354,8 +358,25 @@ export class RealtimePcmConversationService {
       await waitMs(CAPTURE_RELEASE_SETTLE_MS);
       if (!this.active) return;
 
+      // DISC fork (opt-in setting): play on a connected Bluetooth speaker / headset or wired
+      // headphones. The built-in speaker route below would force the sound to the phone.
+      this.externalOutput = null;
+      this.externalEchoGuardUntil = 0;
+      if (useUserStore.getState().preferences.discExternalAudio) {
+        try {
+          const external = getRealtimePcmAudioModule().getExternalOutput();
+          if (external?.available) this.externalOutput = external;
+        } catch {}
+      }
+      try { getRealtimePcmAudioModule().setPlaybackOutput(Boolean(this.externalOutput)); } catch { this.externalOutput = null; }
+      recordDiagnosticEvent("realtime", "pcm-output-route", {
+        external: Boolean(this.externalOutput),
+        type: this.externalOutput?.typeName ?? "built-in-speaker",
+        bluetooth: Boolean(this.externalOutput?.bluetooth),
+      });
+
       const beforeRoute = await getRealtimeAudioRouteStatus();
-      if (beforeRoute.supported) {
+      if (beforeRoute.supported && !this.externalOutput) {
         const prepared = await activateRealtimeSpeakerRoute();
         if (!this.active) return;
         this.speakerRouteActive = prepared.active && prepared.speakerSelected;
@@ -542,6 +563,9 @@ export class RealtimePcmConversationService {
 
   private handleCapturedAudio(event: RealtimePcmAudioDataEvent): void {
     if (!this.active || !this.configured || event.sampleRate !== 16_000 || !event.pcm16Base64) return;
+    // Bluetooth output: the phone cannot cancel the echo of a remote speaker, so the robot
+    // does not listen while it speaks (plus a short tail for the Bluetooth delay).
+    if (this.externalOutput?.bluetooth && (this.playbackActive || Date.now() < this.externalEchoGuardUntil)) return;
     const samples = pcm16Base64ToFloatSamples(event.pcm16Base64);
     let gainClippedSamples = 0;
     for (const sample of samples) {
@@ -1029,6 +1053,7 @@ export class RealtimePcmConversationService {
       responseDone: this.responseDone,
       interrupted: this.playbackInterrupted,
     });
+    if (this.externalOutput?.bluetooth) this.externalEchoGuardUntil = Date.now() + 600;
     // A tool follow-up was waiting for the end of this audio: send it now instead of ending the turn.
     if (this.toolFollowUpPending && this.maybeRequestToolFollowUp() === "sent") return;
     if (this.responseDone) await this.finalizeAssistantTurn();

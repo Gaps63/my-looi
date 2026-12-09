@@ -7,11 +7,13 @@ import {
   profileForAnswers,
   type DiscAnswers,
 } from "./disc-questionnaire";
-import { describeVisitorForModel } from "./disc-demo";
+import { DISC_COLORS, DISC_COLOR_LABELS, describeVisitorForModel, type DiscColor } from "./disc-demo";
+import { DISC_PROFILES } from "./disc-profiles";
+import { DISC_VISITOR_CARDS } from "./disc-style";
 import { conversationLanguageReminder, resetConversationLanguage } from "./disc-language-tracker";
 import { resetDiscVerdict } from "./disc-verdict";
 
-export const DISC_QUESTIONNAIRE_TOOL_NAMES = new Set(["record_questionnaire_answer", "reset_visitor"]);
+export const DISC_QUESTIONNAIRE_TOOL_NAMES = new Set(["record_questionnaire_answer", "reset_visitor", "set_visitor_profile"]);
 
 /** Clears the current visitor (profile, answers, manual colours, notes) and puts the eyes back to white. */
 export function resetDiscVisitor(): void {
@@ -25,6 +27,25 @@ export function resetDiscVisitor(): void {
   resetDiscVerdict();
   // A different person may speak another language: forget which one was being spoken.
   resetConversationLanguage();
+}
+
+/**
+ * The team announces who the next person is, without the five questions
+ * (by voice through set_visitor_profile, or from the settings screen).
+ * A profile announced this way has no test answers: that is how it is told
+ * apart from a result obtained through the questions.
+ */
+export function presetDiscVisitorProfile(code: string): boolean {
+  const profile = DISC_PROFILES.find((item) => item.code === code);
+  if (!profile) return false;
+  resetDiscVisitor();
+  useUserStore.getState().updatePreferences({
+    discVisitorProfileCode: profile.code,
+    discVisitorPrimary: profile.color,
+    discVisitorSecondary: null,
+  });
+  recordDiagnosticEvent("runtime", "disc-profile-preset", { code: profile.code });
+  return true;
 }
 
 /** Last time the current visitor answered a question or got their result (0 = not in this app run). */
@@ -41,6 +62,8 @@ export function expireStaleDiscVisitor(now: number = Date.now()): boolean {
   const hasAnswers = Object.keys(preferences.discQuestionnaireAnswers ?? {}).length > 0;
   const hasResult = Boolean(preferences.discVisitorProfileCode);
   if (!hasAnswers && !hasResult) return false;
+  // A profile announced by the team (no test answers) stays until it is replaced.
+  if (hasResult && !hasAnswers) return false;
   if (lastVisitorActivityAt > 0 && now - lastVisitorActivityAt <= VISITOR_STALE_AFTER_MS) return false;
   updatePreferences({
     discQuestionnaireAnswers: {},
@@ -63,6 +86,35 @@ export function executeDiscQuestionnaireTool(name: string, args: Record<string, 
       first_question: describeQuestionForModel(DISC_QUESTIONS[0]),
       instruction: "Done silently. Say NOTHING about it (never 'new visitor', 'starting again' or similar). Now simply answer the person naturally, in the language of the conversation: greet them if they greeted you; if they asked for the five questions, say in one short natural sentence that there are five quick questions, each a choice between two answers, and ask the first one as one natural sentence, without ever saying 'A' or 'B'.",
     };
+  }
+
+  if (name === "set_visitor_profile") {
+    const number = Number(args.profile_number);
+    const profile = Number.isInteger(number) ? DISC_PROFILES[number - 1] : undefined;
+    const color = typeof args.color === "string" && DISC_COLORS.includes(args.color as DiscColor) ? (args.color as DiscColor) : null;
+    if (profile) {
+      presetDiscVisitorProfile(profile.code);
+      return {
+        ok: true,
+        visitor_changed: true,
+        confirm_to_the_team: `Profil ${number}, ${profile.name}`,
+        person: describeVisitorForModel(profile.code),
+        instruction: "Confirm to the team member in ONE short sentence, repeating exactly confirm_to_the_team (in the language they spoke). Say nothing else and wait. When the next person talks to you, speak to them as how_to_talk_to_them says from your first word; do not offer the five questions and do not tell them about their profile unless they ask.",
+      };
+    }
+    if (color) {
+      resetDiscVisitor();
+      useUserStore.getState().updatePreferences({ discVisitorPrimary: color });
+      recordDiagnosticEvent("runtime", "disc-profile-preset", { color });
+      return {
+        ok: true,
+        visitor_changed: true,
+        confirm_to_the_team: `Couleur ${DISC_COLOR_LABELS[color].fr}`,
+        how_to_talk_to_them: DISC_VISITOR_CARDS[color].style,
+        instruction: "Confirm to the team member in ONE short sentence, repeating exactly confirm_to_the_team (in the language they spoke). Say nothing else and wait. When the next person talks to you, speak to them as how_to_talk_to_them says from your first word, without announcing it.",
+      };
+    }
+    throw new Error("Give profile_number (1 to 16) or color (red, blue, yellow, green). Ask the team member to repeat the profile number.");
   }
 
   const questionNumber = Number(args.question);

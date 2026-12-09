@@ -11,8 +11,8 @@ import {
   type DiscColor,
 } from "./disc-demo";
 import { resetDiscVerdict } from "./disc-verdict";
-import { findDiscProfile } from "./disc-profiles";
-import { resetDiscVisitor } from "./disc-questionnaire-tools";
+import { DISC_PROFILES, findDiscProfile } from "./disc-profiles";
+import { presetDiscVisitorProfile, resetDiscVisitor } from "./disc-questionnaire-tools";
 
 const SWATCH: Record<DiscColor, string> = {
   red: "#E5484D",
@@ -81,11 +81,29 @@ export function DiscDemoSettingsSection() {
             <Text style={styles.label}>Visiteur actuel</Text>
             <Text style={styles.value}>
               {testedProfile
-                ? `${testedProfile.name} (${DISC_COLOR_LABELS[testedProfile.color].fr}) — via le test`
+                ? `${DISC_PROFILES.indexOf(testedProfile) + 1}. ${testedProfile.name} (${DISC_COLOR_LABELS[testedProfile.color].fr}) — ${answeredCount > 0 ? "via le test" : "annoncé à l'avance"}`
                 : answeredCount > 0
                   ? `Test en cours : ${answeredCount} / 5 réponses`
                   : "Aucun profil (le robot proposera le test)"}
             </Text>
+            <Text style={styles.label}>Annoncer le profil de la prochaine personne (sans les 5 questions)</Text>
+            <View style={styles.row}>
+              {DISC_PROFILES.map((profile, index) => {
+                const selected = testedProfile?.code === profile.code && answeredCount === 0;
+                return (
+                  <Pressable
+                    key={profile.code}
+                    onPress={() => presetDiscVisitorProfile(profile.code)}
+                    style={[styles.chip, { borderColor: SWATCH[profile.color] }, selected && { backgroundColor: SWATCH[profile.color] }]}
+                  >
+                    <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                      {`${selected ? "✓ " : ""}${index + 1}. ${profile.name}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <Text style={styles.help}>À la voix : « La prochaine personne, c'est le profil numéro 7 ». Le robot confirme, puis parle à la personne selon ce profil.</Text>
             <Text style={styles.label}>Saisie manuelle (secours) — couleur principale</Text>
             <ColorRow allowNone value={preferences.discVisitorPrimary} onChange={(color) => updatePreferences({ discVisitorPrimary: color })} />
             <Text style={styles.label}>Visiteur — couleur secondaire</Text>
@@ -125,6 +143,12 @@ export function DiscDemoSettingsSection() {
               <Text style={[styles.pill, preferences.discPhysicalReactions && styles.pillOn]}>{preferences.discPhysicalReactions ? "OUI" : "NON"}</Text>
             </Pressable>
             <Text style={styles.help}>« En colère » et « victoire » font une petite rotation sur place, protégée par les capteurs anti-chute. Désactive-le si le robot est au bord d'une table encombrée.</Text>
+
+            <Pressable onPress={() => updatePreferences({ discExternalAudio: !preferences.discExternalAudio })} style={styles.switchRow}>
+              <Text style={styles.value}>Son sur enceinte ou casque (Bluetooth / filaire)</Text>
+              <Text style={[styles.pill, preferences.discExternalAudio && styles.pillOn]}>{preferences.discExternalAudio ? "OUI" : "NON"}</Text>
+            </Pressable>
+            <Text style={styles.help}>Connectez l'enceinte ou le casque AVANT de revenir sur l'écran du visage. Le volume se règle avec le volume « média » du téléphone. En Bluetooth, le robot n'écoute pas pendant qu'il parle (on ne peut pas le couper) pour ne pas s'entendre lui-même. Sans appareil connecté, le son reste sur le téléphone.</Text>
 
             <Text style={styles.label}>Instructions supplémentaires (prompt libre)</Text>
             <TextInput

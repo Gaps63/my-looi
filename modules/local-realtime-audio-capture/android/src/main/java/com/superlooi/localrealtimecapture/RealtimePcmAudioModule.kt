@@ -1,9 +1,12 @@
 package com.superlooi.localrealtimecapture
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
@@ -61,6 +64,9 @@ class RealtimePcmAudioModule : Module() {
   private val playbackFinishRequested = AtomicBoolean(false)
   @Volatile private var playbackWrittenFrames = 0L
   @Volatile private var playbackTurnStartedAtMs = 0L
+  // DISC fork: when true, playback uses the media stream so that Android sends it to a
+  // connected Bluetooth speaker / headset or wired headphones instead of the phone speaker.
+  @Volatile private var playbackMediaOutput = false
 
   override fun definition() = ModuleDefinition {
     Name("RealtimePcmAudio")
@@ -75,6 +81,8 @@ class RealtimePcmAudioModule : Module() {
     Function("finishPlayback") { finishPlayback() }
     Function("stopPlayback") { stopPlaybackAndStatus() }
     Function("getPlayedDurationMs") { currentPlayedDurationMs() }
+    Function("setPlaybackOutput") { media: Boolean -> playbackMediaOutput = media }
+    Function("getExternalOutput") { externalOutput() }
 
     OnDestroy {
       stopCapture()
@@ -288,7 +296,10 @@ class RealtimePcmAudioModule : Module() {
     val track = AudioTrack.Builder()
       .setAudioAttributes(
         AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+          .setUsage(
+            if (playbackMediaOutput) AudioAttributes.USAGE_MEDIA
+            else AudioAttributes.USAGE_VOICE_COMMUNICATION
+          )
           .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
           .build()
       )
@@ -360,6 +371,43 @@ class RealtimePcmAudioModule : Module() {
   }
 
   private fun framesToMs(frames: Long): Long = (frames * 1000L) / PLAYBACK_RATE.toLong()
+
+  /** DISC fork: is a Bluetooth speaker / headset or a wired headset connected as an audio output? */
+  private fun externalOutput(): Map<String, Any?> {
+    val none = mapOf<String, Any?>("available" to false, "bluetooth" to false, "typeName" to null, "name" to null)
+    val context = appContext.reactContext ?: return none
+    val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return none
+    val devices = try {
+      audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+    } catch (_: Throwable) {
+      return none
+    }
+    // 26 = TYPE_BLE_HEADSET, 27 = TYPE_BLE_SPEAKER (constants added in API 31 / 33).
+    val bluetooth = devices.firstOrNull {
+      it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == 26 || it.type == 27
+    }
+    val wired = devices.firstOrNull {
+      it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+        it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+        it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+    }
+    val chosen = bluetooth ?: wired ?: return none
+    val typeName = when (chosen.type) {
+      AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "bluetooth-a2dp"
+      26 -> "ble-headset"
+      27 -> "ble-speaker"
+      AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wired-headset"
+      AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "wired-headphones"
+      AudioDeviceInfo.TYPE_USB_HEADSET -> "usb-headset"
+      else -> "type-${chosen.type}"
+    }
+    return mapOf(
+      "available" to true,
+      "bluetooth" to (bluetooth != null),
+      "typeName" to typeName,
+      "name" to chosen.productName?.toString()
+    )
+  }
 
   private fun status() = mapOf(
     "supported" to true,

@@ -39,6 +39,13 @@ export type RealtimePcmAudioStatus = {
   playbackQueuedChunks: number;
 };
 
+export type RealtimePcmExternalOutput = {
+  available: boolean;
+  bluetooth: boolean;
+  typeName: string | null;
+  name: string | null;
+};
+
 type Events = {
   onAudioData(event: RealtimePcmAudioDataEvent): void;
   onCaptureError(event: RealtimePcmCaptureErrorEvent): void;
@@ -55,6 +62,9 @@ declare class RealtimePcmAudioNativeModule extends NativeModule<Events> {
   finishPlayback(): void;
   stopPlayback(): { playedDurationMs: number };
   getPlayedDurationMs(): number;
+  /** DISC fork: true = play through the media stream (Bluetooth / wired output). */
+  setPlaybackOutput(media: boolean): void;
+  getExternalOutput(): RealtimePcmExternalOutput;
 }
 
 let cached: RealtimePcmAudioNativeModule | null = null;

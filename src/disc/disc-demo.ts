@@ -1,4 +1,4 @@
-import { findDiscProfile } from "./disc-profiles";
+import { DISC_PROFILES, findDiscProfile } from "./disc-profiles";
 import { buildPitchTool, pitchPromptSection } from "./disc-pitch";
 import { DISC_ROBOT_TASTE, DISC_VISITOR_CARDS } from "./disc-style";
 import {
@@ -47,6 +47,8 @@ export type DiscDemoSettings = {
   discExtraInstructions: string;
   discDemoLanguage: DiscDemoLanguage;
   discPhysicalReactions: boolean;
+  /** Play the robot's voice on a connected Bluetooth speaker / headset or wired headphones. */
+  discExternalAudio: boolean;
   /** Profile code obtained from the 5-question test (e.g. "MIDA1"), null if none. */
   discVisitorProfileCode: string | null;
   /** Answers given so far in the current visitor's test. */
@@ -63,6 +65,7 @@ export const DEFAULT_DISC_DEMO_SETTINGS: DiscDemoSettings = {
   discExtraInstructions: "",
   discDemoLanguage: "auto",
   discPhysicalReactions: true,
+  discExternalAudio: false,
   discVisitorProfileCode: null,
   discQuestionnaireAnswers: {},
 };
@@ -108,6 +111,7 @@ export function normalizeDiscDemoSettings(raw: Partial<DiscDemoSettings> | undef
     discExtraInstructions: normalizeText(src.discExtraInstructions, DISC_TEXT_LIMITS.extraInstructions),
     discDemoLanguage: normalizeDiscDemoLanguage(src.discDemoLanguage),
     discPhysicalReactions: src.discPhysicalReactions !== false,
+    discExternalAudio: src.discExternalAudio === true,
     discVisitorProfileCode: findDiscProfile(src.discVisitorProfileCode)?.code ?? null,
     discQuestionnaireAnswers: normalizeAnswers(src.discQuestionnaireAnswers),
   };
@@ -175,7 +179,14 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
     ].join("\n");
 
   let visitorSection: string;
-  if (testedProfile) {
+  if (testedProfile && answeredCount === 0) {
+    // Announced by the team (voice or settings), not obtained through the five questions.
+    visitorSection = [
+      "# THE PERSON IN FRONT OF YOU (the team told you who they are)",
+      `What you know about them (notes in French; never read them out as a list): ${JSON.stringify(describeVisitorForModel(testedProfile.code))}`,
+      "Speak to them exactly as 'how_to_talk_to_them' says, from your very first word, without announcing it. Do not offer them the five questions. They have NOT been told anything about themselves: do not give them their result on your own. If they ask what you know about them or how you see them, then give it with the usual transitions ('Vous êtes quelqu'un qui…', 'ce que vous aimez…', 'avec vous je vais devoir m'y prendre comme ça…', 'il faut éviter…', 'voici ce que vous allez attendre de moi…').",
+    ].join("\n");
+  } else if (testedProfile) {
     visitorSection = [
       "# THE PERSON IN FRONT OF YOU (already did the five questions)",
       `What you know about them (notes in French; never read them out as a list): ${JSON.stringify(describeVisitorForModel(testedProfile.code))}`,
@@ -185,7 +196,7 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
     visitorSection = [
       "# THE PERSON IN FRONT OF YOU",
       `How to speak to them, from your very first word, without announcing it: ${DISC_VISITOR_CARDS[settings.discVisitorPrimary].style}`,
-      "They have not done the five questions yet: you may offer them.",
+      "The team told you this in advance. They have not done the five questions: do not push them, but do them if the person asks.",
     ].join("\n");
   } else if (answeredCount > 0) {
     visitorSection = `# THE PERSON IN FRONT OF YOU\nThey were in the middle of the five questions (${answeredCount} answered). Carry on with the next one, unless they ask to do the questions: then start again from the first.`;
@@ -253,6 +264,12 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
       "- Never announce it, never say 'new visitor', 'I forget the previous person', 'let's start again' or anything similar, and never ask whether they are a new visitor.",
     ].join("\n"),
     [
+      "# WHEN THE TEAM TELLS YOU WHO IS COMING",
+      "- A member of the Smart Brain team may tell you in advance who the next person is: 'La prochaine personne, c'est le profil numéro 7', '…c'est Le Commandant', 'The next person is profile 12', or just a colour. Call set_visitor_profile at once.",
+      "- Then confirm to the team member in ONE short sentence, repeating the number and name the tool gives you ('C'est noté : profil 7, Le Charismatique.'). This confirmation is the ONLY moment you may say a profile name or a colour aloud. Then wait.",
+      "- When the person then talks to you: greet them and speak to them the right way from your first word. Do not offer the five questions and do not tell them about their profile unless they ask.",
+    ].join("\n"),
+    [
       "# YOUR SILENT REACTION (eyes only)",
       "Outside the five questions and the pitch, call react_to_visitor at the very start of each reply and keep talking in the same reply; never wait for its result. It only changes your eyes and face. It is never spoken about, by you, in any way.",
       `- "good" when the person's way of talking is: ${taste.good}${secondaryTaste ? `; also, to a lesser degree: ${secondaryTaste.good}` : ""}.`,
@@ -269,7 +286,7 @@ export function buildDiscDemoInstructions(settings: DiscDemoSettings, robotName:
     ].join("\n"),
     [
       "# NEVER SAY",
-      "- No colour ever attached to a person or a profile, no 'DISC', no profile name or label, no code. The method behind the profiles is Smart Brain's own; if asked, say kindly that the team will happily explain it.",
+      "- To visitors: no colour ever attached to a person or a profile, no 'DISC', no profile name or label, no code. The method behind the profiles is Smart Brain's own; if asked, say kindly that the team will happily explain it.",
       "- A profile is a help to communicate, never a judgement on a person. Never mock a profile. Do not use real people as examples of a behaviour.",
       "- You cannot move by yourself: never claim you moved, turned or danced.",
     ].join("\n"),
@@ -332,6 +349,19 @@ export function buildDiscDemoTools(): Record<string, unknown>[] {
       name: "reset_visitor",
       description: "Silently start fresh when a different person arrives or someone asks to do the five questions again. Never announce it; just greet the person naturally afterwards.",
       parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+    {
+      type: "function",
+      name: "set_visitor_profile",
+      description: `A member of the Smart Brain team tells you in advance who the next person is ('la prochaine personne, c'est le profil numéro 7', 'la prochaine personne, c'est Le Commandant', 'the next person is profile 12', 'la prochaine personne est rouge'). Call it at once. Profiles: ${DISC_PROFILES.map((profile, index) => `${index + 1} = ${profile.name}`).join("; ")}. Give profile_number when a number or a profile name is said; give color only when just a colour is said.`,
+      parameters: {
+        type: "object",
+        properties: {
+          profile_number: { type: "integer", enum: DISC_PROFILES.map((_, index) => index + 1), description: "Number of the profile, 1 to 16." },
+          color: { type: "string", enum: ["red", "blue", "yellow", "green"], description: "Only when the team gives just a colour (rouge / bleu / jaune / vert)." },
+        },
+        additionalProperties: false,
+      },
     },
     {
       type: "function",

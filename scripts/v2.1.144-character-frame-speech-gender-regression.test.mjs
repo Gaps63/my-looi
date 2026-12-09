@@ -43,9 +43,9 @@ assert.match(realtimeConfig, /REALTIME_UPLINK_GAIN = 2\.0/);
 
 const pcm = read("src/voice/realtime-pcm-conversation.ts");
 const pcmHash = crypto.createHash("sha256").update(pcm).digest("hex");
-assert.equal(pcmHash, /* DISC fork: express_emotion tool, no memory preload, FR/AR languages, pitch mode, single tool follow-up (audio path unchanged; upstream a22924f9c8e5da6e93bdf94e10a17a88bab43ccae732fb5fac82c19861313ced) */ "2f4aecc4cae255e7908b5faa8fd034181f2a5ac3148bf057941ee5972ebf86f7");
+assert.equal(pcmHash, /* DISC fork: express_emotion tool, no memory preload, FR/AR languages, pitch mode, single tool follow-up (audio path unchanged; upstream a22924f9c8e5da6e93bdf94e10a17a88bab43ccae732fb5fac82c19861313ced) */ "355a862dd243b85a5d0644b9acb319a9d386eeb927b0c49812b222d5e298168d");
 const nativePcm = read("modules/local-realtime-audio-capture/android/src/main/java/com/superlooi/localrealtimecapture/RealtimePcmAudioModule.kt");
 const nativeHash = crypto.createHash("sha256").update(nativePcm).digest("hex");
-assert.equal(nativeHash, "667938b5ce3c8c2991b23f1d24661ef5db914a504482ded186f570c1614d77cc");
+assert.equal(nativeHash, "31ad97a463b7e5b689fdf36440da781a3052442ceed2cf672d26f4756b05b2ae");
 
 console.log("v2.1.144 character frame / speech gender regression: PASS");
